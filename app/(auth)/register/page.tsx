@@ -18,6 +18,7 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
+  const [resending, setResending] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -65,15 +66,23 @@ export default function RegisterPage() {
   }
 
   async function resend() {
-    if (!sentTo) return;
+    if (!sentTo || resending) return;
     setResent(false);
-    const supabase = createClient();
-    await supabase.auth.resend({
-      type: "signup",
-      email: sentTo,
-      options: { emailRedirectTo: `${location.origin}/auth/callback?next=/dashboard` },
-    });
-    setResent(true);
+    setError(null);
+    setResending(true);
+    try {
+      const { error } = await createClient().auth.resend({
+        type: "signup",
+        email: sentTo,
+        options: { emailRedirectTo: `${location.origin}/auth/callback?next=/dashboard` },
+      });
+      if (error) setError("Could not request another confirmation email. Try again later.");
+      else setResent(true);
+    } catch {
+      setError("Unable to reach the sign-in service. Please try again.");
+    } finally {
+      setResending(false);
+    }
   }
 
   if (sentTo) {
@@ -84,7 +93,7 @@ export default function RegisterPage() {
         </span>
         <h2 className="mt-4 text-lg font-semibold text-ink">Confirm your email</h2>
         <p className="mt-2 text-sm text-muted">
-          We sent a confirmation link to <span className="font-medium text-ink">{sentTo}</span>.
+          A confirmation link has been requested for <span className="font-medium text-ink">{sentTo}</span>.
           Click it to finish creating your account — you can&apos;t sign in until you do.
         </p>
         <p className="mt-3 text-xs text-muted">
@@ -93,10 +102,13 @@ export default function RegisterPage() {
         <button
           type="button"
           onClick={resend}
+          disabled={resending}
           className="mt-3 text-sm font-medium text-brand hover:underline"
         >
-          {resent ? "Sent again — check your inbox" : "Resend confirmation email"}
+          {resending ? "Requesting email…" : resent ? "Request another confirmation email" : "Resend confirmation email"}
         </button>
+        {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+        {resent && <p role="status" className="mt-2 text-sm text-muted">If confirmation is pending, check your inbox and junk folder.</p>}
         <p className="mt-5 text-sm text-muted">
           <Link href="/login" className="hover:text-ink">
             Back to sign in
