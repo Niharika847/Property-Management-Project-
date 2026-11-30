@@ -12,7 +12,11 @@ function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const requestedNext = params.get("next") ?? "/dashboard";
-  const next = requestedNext.startsWith("/") && !requestedNext.startsWith("//") && !requestedNext.includes("\\") ? requestedNext : "/dashboard";
+  const next =
+    requestedNext.startsWith("/") && !requestedNext.startsWith("//") &&
+    !requestedNext.includes("\\") && !/[\u0000-\u0020\u007f]/.test(requestedNext)
+      ? requestedNext
+      : "/dashboard";
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
@@ -55,25 +59,25 @@ function LoginForm() {
     setNotice(null);
     setCallbackFailed(false);
     const form = new FormData(e.currentTarget);
-    const supabase = createClient();
     try {
-    const { error } = await supabase.auth.signInWithPassword({
-      email: String(form.get("email")).trim().toLowerCase(),
-      password: String(form.get("password")),
-    });
-    if (error) {
-      setError(
-        error.code === "email_not_confirmed" || error.message.toLowerCase().includes("email not confirmed")
-          ? "Confirm your email before signing in. You can request another confirmation email below."
-          : error.message === "Invalid login credentials"
-          ? "That email and password don't match. Try again or reset your password."
-          : error.message
-      );
-      setLoading(false);
-      return;
-    }
-    router.push(next);
-    router.refresh();
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithPassword({
+        email: String(form.get("email")).trim().toLowerCase(),
+        password: String(form.get("password")),
+      });
+      if (error) {
+        setError(
+          error.code === "email_not_confirmed" || error.message.toLowerCase().includes("email not confirmed")
+            ? "Confirm your email before signing in. You can request another confirmation email below."
+            : error.message === "Invalid login credentials"
+            ? "That email and password don't match. Try again or reset your password."
+            : error.message
+        );
+        setLoading(false);
+        return;
+      }
+      router.push(next);
+      router.refresh();
     } catch {
       setError("Unable to reach the sign-in service. Please try again.");
       setLoading(false);
